@@ -8,7 +8,6 @@ arch:
   - amd64
 init: false
 startup: services
-boot: auto
 usb: true
 ports:
   1234/tcp: 1234
