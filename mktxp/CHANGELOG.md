@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.1
+
+- Fix: `check_for_updates` and `connection_stats` are optional, so existing configurations can still be saved.
+
 ## 1.1.0
 
 - New options: `check_for_updates`, `connection_stats` and per-router `address_list`.

@@ -55,8 +55,9 @@ for router in routers:
     out.append("")
 
 # Global (default section) switches
-for key in ("check_for_updates", "connection_stats"):
-    value = "True" if options.get(key) else "False"
+for key, default in (("check_for_updates", True), ("connection_stats", False)):
+    # options saved before these switches existed do not have them
+    value = "True" if options.get(key, default) else "False"
     defaults = re.sub(rf"(?m)^(\s*{key}\s*=\s*)\S+", rf"\g<1>{value}", defaults)
 
 with open(os.path.join(CFG_DIR, "mktxp.conf"), "w", encoding="utf-8") as f:
