@@ -1,4 +1,10 @@
 configuration:
+  listen_address:
+    name: Listen address
+    description: IP address rtl_tcp listens on. 0.0.0.0 = all interfaces of the host.
+  port:
+    name: Listen port
+    description: TCP port rtl_tcp listens on, directly on the host.
   device:
     name: Device
     description: Index (0, 1…) or serial number of the RTL-SDR dongle.
@@ -18,8 +24,9 @@ configuration:
     description: Powers an active antenna or LNA (RTL-SDR Blog V3/V4).
   buffers:
     name: Number of buffers
+  max_linked_list:
+    name: Max linked list
+    description: Maximum number of queued buffers before dropping (-n).
   extra_args:
     name: Extra arguments
     description: Passed as-is to rtl_tcp.
-network:
-  1234/tcp: rtl_tcp IQ stream

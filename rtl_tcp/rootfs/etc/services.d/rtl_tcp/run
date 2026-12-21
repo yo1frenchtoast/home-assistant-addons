@@ -2,13 +2,15 @@
 # shellcheck shell=bash
 set -e
 
+ADDRESS=$(bashio::config 'listen_address')
+PORT=$(bashio::config 'port')
 DEVICE=$(bashio::config 'device')
 FREQ=$(bashio::config 'frequency')
 RATE=$(bashio::config 'sample_rate')
 GAIN=$(bashio::config 'gain')
 PPM=$(bashio::config 'ppm')
 
-ARGS=(-a 0.0.0.0 -p 1234 -d "${DEVICE}" -f "${FREQ}" -s "${RATE}")
+ARGS=(-a "${ADDRESS}" -p "${PORT}" -d "${DEVICE}" -f "${FREQ}" -s "${RATE}")
 
 # gain 0 = automatic gain (AGC)
 if [ "${GAIN}" != "0" ] && [ "${GAIN}" != "0.0" ]; then
@@ -22,6 +24,9 @@ if bashio::config.true 'bias_tee'; then
 fi
 if bashio::config.has_value 'buffers'; then
     ARGS+=(-b "$(bashio::config 'buffers')")
+fi
+if bashio::config.has_value 'max_linked_list'; then
+    ARGS+=(-n "$(bashio::config 'max_linked_list')")
 fi
 if bashio::config.has_value 'extra_args'; then
     # shellcheck disable=SC2206
