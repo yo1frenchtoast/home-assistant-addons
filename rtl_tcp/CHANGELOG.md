@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.0.1
+
+- Documentation, descriptions and log messages are now in English.
+
 ## 1.0.0
 
-- Première version : `rtl_tcp` sur Alpine, options de fréquence, gain, PPM, bias-T.
+- First release: `rtl_tcp` on Alpine, with frequency, gain, PPM and bias-T options.

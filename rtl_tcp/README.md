@@ -1,6 +1,6 @@
 # RTL-SDR TCP Server
 
-Partage une clé RTL-SDR branchée sur Home Assistant via `rtl_tcp`, pour l'utiliser
-à distance depuis SDR++, SDR#, GQRX, OpenWebRX ou tout client compatible `rtl_tcp`.
+Share an RTL-SDR dongle plugged into Home Assistant using `rtl_tcp`, so you can use it
+remotely from SDR++, SDR#, GQRX, OpenWebRX or any `rtl_tcp`-compatible client.
 
-Voir [DOCS.md](./DOCS.md).
+See [DOCS.md](./DOCS.md).

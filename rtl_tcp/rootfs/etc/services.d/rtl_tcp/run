@@ -10,7 +10,7 @@ PPM=$(bashio::config 'ppm')
 
 ARGS=(-a 0.0.0.0 -p 1234 -d "${DEVICE}" -f "${FREQ}" -s "${RATE}")
 
-# gain 0 = AGC automatique
+# gain 0 = automatic gain (AGC)
 if [ "${GAIN}" != "0" ] && [ "${GAIN}" != "0.0" ]; then
     ARGS+=(-g "${GAIN}")
 fi
@@ -28,8 +28,8 @@ if bashio::config.has_value 'extra_args'; then
     ARGS+=($(bashio::config 'extra_args'))
 fi
 
-bashio::log.info "Clés RTL-SDR détectées :"
+bashio::log.info "Detected RTL-SDR devices:"
 rtl_test -t 2>&1 | head -n 20 || true
 
-bashio::log.info "Démarrage : rtl_tcp ${ARGS[*]}"
+bashio::log.info "Starting: rtl_tcp ${ARGS[*]}"
 exec rtl_tcp "${ARGS[@]}"

@@ -1,33 +1,33 @@
 # RTL-SDR TCP Server
 
-## Utilisation
+## Usage
 
-1. Brancher la clé RTL-SDR sur la machine Home Assistant.
-2. Installer et démarrer l'add-on.
-3. Dans le client SDR, choisir la source **RTL-TCP** avec
-   `<ip-de-home-assistant>:1234`.
+1. Plug the RTL-SDR dongle into the Home Assistant machine.
+2. Install and start the add-on.
+3. In your SDR client, select the **RTL-TCP** source and connect to
+   `<home-assistant-ip>:1234`.
 
-Les journaux de l'add-on listent les clés détectées au démarrage (`rtl_test -t`).
+On startup, the add-on log lists the detected devices (`rtl_test -t`).
 
 ## Options
 
-| Option | Défaut | Rôle |
+| Option | Default | Purpose |
 | --- | --- | --- |
-| `device` | `0` | Index ou numéro de série de la clé |
-| `frequency` | `100000000` | Fréquence initiale en Hz |
-| `sample_rate` | `2048000` | Taux d'échantillonnage |
-| `gain` | `0` | Gain en dB, `0` = automatique |
-| `ppm` | `0` | Correction d'erreur de l'oscillateur |
-| `bias_tee` | `false` | Active l'alimentation bias-T |
-| `buffers` | — | Nombre de tampons (`-b`) |
-| `extra_args` | — | Arguments bruts passés à `rtl_tcp` |
+| `device` | `0` | Device index or serial number |
+| `frequency` | `100000000` | Initial frequency in Hz |
+| `sample_rate` | `2048000` | Sample rate |
+| `gain` | `0` | Gain in dB, `0` = automatic |
+| `ppm` | `0` | Oscillator frequency correction |
+| `bias_tee` | `false` | Enable bias-T power |
+| `buffers` | — | Number of buffers (`-b`) |
+| `extra_args` | — | Raw arguments passed to `rtl_tcp` |
 
-## Limites
+## Limitations
 
-- **Un seul client à la fois** : c'est le fonctionnement de `rtl_tcp`.
-- **Pas d'authentification ni de chiffrement** : n'exposez pas le port 1234 sur
-  Internet. Pour un accès distant, passez par un VPN.
-- Une clé utilisée par cet add-on n'est pas disponible pour un autre (rtl_433, etc.).
-- Si les journaux affichent `usb_claim_interface error -6`, le pilote TV DVB du noyau
-  tient la clé : redémarrez l'hôte après avoir débranché/rebranché la clé, ou
-  signalez-le, car la blacklist de `dvb_usb_rtl28xxu` dépend de l'hôte.
+- **One client at a time**: this is how `rtl_tcp` works.
+- **No authentication or encryption**: do not expose port 1234 to the Internet.
+  Use a VPN for remote access.
+- A dongle used by this add-on is not available to another one (rtl_433, etc.).
+- If the log shows `usb_claim_interface error -6`, the kernel's DVB TV driver has
+  claimed the dongle: unplug/replug it and restart the host. Blacklisting
+  `dvb_usb_rtl28xxu` depends on the host.
