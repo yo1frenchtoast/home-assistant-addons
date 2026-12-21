@@ -1,5 +1,5 @@
 name: MKTXP (MikroTik exporter)
-version: "1.1.0"
+version: "1.1.1"
 slug: mktxp
 description: Prometheus exporter for MikroTik RouterOS devices (MKTXP)
 url: https://github.com/yo1frenchtoast/home-assistant-addons/tree/main/mktxp
@@ -27,5 +27,5 @@ schema:
       use_ssl: bool?
       address_list: str?
   verbose: bool
-  check_for_updates: bool
-  connection_stats: bool
+  check_for_updates: bool?
+  connection_stats: bool?
