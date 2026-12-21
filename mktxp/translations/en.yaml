@@ -5,3 +5,9 @@ configuration:
   verbose:
     name: Verbose logs
     description: Enables MKTXP verbose mode, useful for troubleshooting.
+  check_for_updates:
+    name: Check for RouterOS updates
+    description: Exports whether a RouterOS update is available (one extra check per scrape).
+  connection_stats:
+    name: Open connections statistics
+    description: Exports per-protocol open IP connection metrics. Increases the number of series.

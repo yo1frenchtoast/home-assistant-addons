@@ -17,7 +17,11 @@ and reachable from Home Assistant.
 | Option | Description |
 | --- | --- |
 | `routers` | List of routers: `name`, `hostname` (IP), `username`, `password`, optional `port` (default 8728, or 8729 with SSL) and `use_ssl`. |
+| `check_for_updates` | Export whether a RouterOS update is available (default on). |
+| `connection_stats` | Export open IP connection statistics (default off, adds series). |
 | `verbose` | Verbose MKTXP logs. |
+
+Per router, `address_list` (optional) takes a comma-separated list of firewall address list names to export.
 
 The `name` becomes the `routerboard_name` label of the metrics.
 Router names accept letters, digits, space, `-`, `_` and `.`.

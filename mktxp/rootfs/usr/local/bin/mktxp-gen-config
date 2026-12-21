@@ -49,7 +49,15 @@ for router in routers:
         out.append(f"    port = {router.get('port', 8728)}")
     out.append(f"    username = {quote(router['username'])}")
     out.append(f"    password = {quote(router['password'])}")
+    if router.get("address_list"):
+        # comma-separated names of the firewall address lists to export
+        out.append(f"    address_list = {quote(router['address_list'])}")
     out.append("")
+
+# Global (default section) switches
+for key in ("check_for_updates", "connection_stats"):
+    value = "True" if options.get(key) else "False"
+    defaults = re.sub(rf"(?m)^(\s*{key}\s*=\s*)\S+", rf"\g<1>{value}", defaults)
 
 with open(os.path.join(CFG_DIR, "mktxp.conf"), "w", encoding="utf-8") as f:
     f.write("\n".join(out) + "\n" + defaults)
