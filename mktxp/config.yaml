@@ -1,0 +1,26 @@
+name: MKTXP (MikroTik exporter)
+version: "1.0.0"
+slug: mktxp
+description: Prometheus exporter for MikroTik RouterOS devices (MKTXP)
+url: https://github.com/yo1frenchtoast/home-assistant-addons/tree/main/mktxp
+arch:
+  - aarch64
+  - amd64
+init: false
+startup: services
+ports:
+  49090/tcp: null
+ports_description:
+  49090/tcp: Prometheus metrics endpoint (not needed for other apps, reachable by hostname)
+options:
+  routers: []
+  verbose: false
+schema:
+  routers:
+    - name: str
+      hostname: str
+      port: port?
+      username: str
+      password: password
+      use_ssl: bool?
+  verbose: bool

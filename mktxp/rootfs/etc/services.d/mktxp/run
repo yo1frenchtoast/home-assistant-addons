@@ -1,0 +1,9 @@
+#!/usr/bin/with-contenv bashio
+# shellcheck shell=bash
+set -e
+
+bashio::log.info "Generating the MKTXP configuration..."
+mktxp-gen-config
+
+bashio::log.info "Starting MKTXP on port 49090"
+exec /opt/mktxp/bin/mktxp --cfg-dir /data/mktxp export
