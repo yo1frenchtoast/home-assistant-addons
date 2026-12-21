@@ -1,0 +1,25 @@
+configuration:
+  device:
+    name: Clé
+    description: Index (0, 1…) ou numéro de série de la clé RTL-SDR.
+  frequency:
+    name: Fréquence initiale (Hz)
+    description: Le client peut la changer ensuite.
+  sample_rate:
+    name: Taux d'échantillonnage (S/s)
+    description: 2048000 est une valeur sûre ; 2400000 max conseillé en USB 2.
+  gain:
+    name: Gain (dB)
+    description: 0 = gain automatique.
+  ppm:
+    name: Correction PPM
+  bias_tee:
+    name: Bias-T
+    description: Alimente une antenne active ou un LNA (clés RTL-SDR Blog V3/V4).
+  buffers:
+    name: Nombre de tampons
+  extra_args:
+    name: Arguments supplémentaires
+    description: Passés tels quels à rtl_tcp.
+network:
+  1234/tcp: Flux IQ rtl_tcp

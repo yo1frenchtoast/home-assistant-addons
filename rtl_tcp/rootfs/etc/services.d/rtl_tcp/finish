@@ -1,0 +1,7 @@
+#!/usr/bin/env bashio
+# Arrête le conteneur si rtl_tcp s'arrête (clé débranchée, erreur…)
+if [[ "${1}" -ne 0 ]] && [[ "${1}" -ne 256 ]]; then
+  bashio::log.warning "rtl_tcp s'est arrêté (code ${1}), arrêt de l'add-on"
+fi
+echo "${1}" > /run/s6-linux-init-container-results/exitcode 2>/dev/null || true
+exec /run/s6/basedir/bin/halt

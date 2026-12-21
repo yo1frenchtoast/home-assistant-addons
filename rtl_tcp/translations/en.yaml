@@ -1,0 +1,25 @@
+configuration:
+  device:
+    name: Device
+    description: Index (0, 1…) or serial number of the RTL-SDR dongle.
+  frequency:
+    name: Initial frequency (Hz)
+    description: The client can change it afterwards.
+  sample_rate:
+    name: Sample rate (S/s)
+    description: 2048000 is a safe value; 2400000 is the recommended max on USB 2.
+  gain:
+    name: Gain (dB)
+    description: 0 = automatic gain.
+  ppm:
+    name: PPM correction
+  bias_tee:
+    name: Bias-T
+    description: Powers an active antenna or LNA (RTL-SDR Blog V3/V4).
+  buffers:
+    name: Number of buffers
+  extra_args:
+    name: Extra arguments
+    description: Passed as-is to rtl_tcp.
+network:
+  1234/tcp: rtl_tcp IQ stream

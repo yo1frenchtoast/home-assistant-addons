@@ -1,0 +1,35 @@
+#!/usr/bin/with-contenv bashio
+# shellcheck shell=bash
+set -e
+
+DEVICE=$(bashio::config 'device')
+FREQ=$(bashio::config 'frequency')
+RATE=$(bashio::config 'sample_rate')
+GAIN=$(bashio::config 'gain')
+PPM=$(bashio::config 'ppm')
+
+ARGS=(-a 0.0.0.0 -p 1234 -d "${DEVICE}" -f "${FREQ}" -s "${RATE}")
+
+# gain 0 = AGC automatique
+if [ "${GAIN}" != "0" ] && [ "${GAIN}" != "0.0" ]; then
+    ARGS+=(-g "${GAIN}")
+fi
+if [ "${PPM}" != "0" ]; then
+    ARGS+=(-P "${PPM}")
+fi
+if bashio::config.true 'bias_tee'; then
+    ARGS+=(-T)
+fi
+if bashio::config.has_value 'buffers'; then
+    ARGS+=(-b "$(bashio::config 'buffers')")
+fi
+if bashio::config.has_value 'extra_args'; then
+    # shellcheck disable=SC2206
+    ARGS+=($(bashio::config 'extra_args'))
+fi
+
+bashio::log.info "Clés RTL-SDR détectées :"
+rtl_test -t 2>&1 | head -n 20 || true
+
+bashio::log.info "Démarrage : rtl_tcp ${ARGS[*]}"
+exec rtl_tcp "${ARGS[@]}"
