@@ -1,0 +1,64 @@
+#!/opt/mktxp/bin/python
+"""Generate the MKTXP configuration files from the add-on options."""
+import json
+import os
+import re
+import sys
+
+import mktxp.cli.config as mktxp_config
+
+CFG_DIR = "/data/mktxp"
+PKG_DIR = os.path.dirname(mktxp_config.__file__)
+
+with open("/data/options.json", encoding="utf-8") as f:
+    options = json.load(f)
+
+routers = options.get("routers") or []
+if not routers:
+    sys.exit("No router configured: add at least one entry in the 'routers' option.")
+
+
+def quote(value: str) -> str:
+    """Quote a value for configobj so '#' or spaces survive."""
+    if '"' not in value:
+        return f'"{value}"'
+    if "'" not in value:
+        return f"'{value}'"
+    sys.exit("Router name, user or password cannot contain both ' and \".")
+
+
+os.makedirs(CFG_DIR, exist_ok=True)
+
+with open(os.path.join(PKG_DIR, "mktxp.conf"), encoding="utf-8") as f:
+    packaged = f.read()
+defaults = packaged[packaged.index("[default]"):]
+
+out = []
+for router in routers:
+    name = router["name"]
+    if not re.fullmatch(r"[A-Za-z0-9_. -]+", name):
+        sys.exit(f"Invalid router name '{name}': use letters, digits, space, - _ . only.")
+    out.append(f"[{name}]")
+    out.append(f"    hostname = {router['hostname']}")
+    if router.get("use_ssl"):
+        out.append("    use_ssl = True")
+        out.append(f"    port = {router.get('port', 8729)}")
+        out.append("    no_ssl_certificate = False")
+        out.append("    ssl_certificate_verify = False")
+    else:
+        out.append(f"    port = {router.get('port', 8728)}")
+    out.append(f"    username = {quote(router['username'])}")
+    out.append(f"    password = {quote(router['password'])}")
+    out.append("")
+
+with open(os.path.join(CFG_DIR, "mktxp.conf"), "w", encoding="utf-8") as f:
+    f.write("\n".join(out) + "\n" + defaults)
+
+with open(os.path.join(PKG_DIR, "_mktxp.conf"), encoding="utf-8") as f:
+    system = f.read()
+verbose = "True" if options.get("verbose") else "False"
+system = re.sub(r"(?m)^(\s*verbose_mode\s*=\s*)\S+", rf"\g<1>{verbose}", system)
+with open(os.path.join(CFG_DIR, "_mktxp.conf"), "w", encoding="utf-8") as f:
+    f.write(system)
+
+print(f"MKTXP configuration written for {len(routers)} router(s).")

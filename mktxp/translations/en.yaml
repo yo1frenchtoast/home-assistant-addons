@@ -1,0 +1,7 @@
+configuration:
+  routers:
+    name: Routers
+    description: One entry per MikroTik router to monitor.
+  verbose:
+    name: Verbose logs
+    description: Enables MKTXP verbose mode, useful for troubleshooting.
