@@ -6,4 +6,7 @@ bashio::log.info "Generating the MKTXP configuration..."
 mktxp-gen-config
 
 bashio::log.info "Starting MKTXP on port 49090"
+# Python buffers stdout when not attached to a terminal: without this the
+# MKTXP logs never show up in the add-on log.
+export PYTHONUNBUFFERED=1
 exec /opt/mktxp/bin/mktxp --cfg-dir /data/mktxp export
