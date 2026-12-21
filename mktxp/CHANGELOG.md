@@ -1,5 +1,9 @@
 # Changelog
 
+## 1.1.0
+
+- New options: `check_for_updates`, `connection_stats` and per-router `address_list`.
+
 ## 1.0.1
 
 - Unbuffered output so MKTXP logs appear in the add-on log.
