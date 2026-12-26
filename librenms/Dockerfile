@@ -16,6 +16,10 @@ RUN cd /opt/librenms \
 RUN mkdir /opt/librenms/ha-config.d \
     && echo 'foreach (glob("/opt/librenms/ha-config.d/*.php") as $filename) include $filename;' >> /opt/librenms/config.php
 
+# /dev/log belongs to the host: only receive messages from the network
+RUN sed -i '/^ *system();$/d' /etc/syslog-ng/syslog-ng.conf \
+    && ! grep -q 'system()' /etc/syslog-ng/syslog-ng.conf
+
 COPY rootfs /
 RUN chmod a+x /etc/s6-overlay/scripts/ha-* /etc/s6-overlay/s6-rc.d/redis/run
 
