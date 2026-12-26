@@ -1,0 +1,74 @@
+#!/command/with-contenv bash
+# Turns the add-on options into the environment variables of the base image,
+# then selects the services to start.
+set -euo pipefail
+
+OPTIONS=/data/options.json
+ENV_DIR=/run/s6/container_environment
+CONTENTS=/etc/s6-overlay/s6-rc.d/user/contents.d
+
+option() { jq -r --arg k "$1" '.[$k] | if . == null then "" else tostring end' "$OPTIONS"; }
+setenv() { printf '%s' "$2" >"$ENV_DIR/$1"; }
+
+db_host=$(option db_host)
+if [ -n "$db_host" ]; then
+  db_port=$(option db_port)
+  db_user=$(option db_user)
+  db_password=$(option db_password)
+else
+  # Credentials of the MariaDB add-on, provided by the Supervisor
+  if ! mysql=$(curl -fsS -m 20 -H "Authorization: Bearer ${SUPERVISOR_TOKEN:-}" http://supervisor/services/mysql) ||
+    ! jq -e '.data.host' <<<"$mysql" >/dev/null; then
+    echo >&2 "ERROR: no database: start the MariaDB add-on, or set the db_* options"
+    exit 1
+  fi
+  db_host=$(jq -r '.data.host' <<<"$mysql")
+  db_port=$(jq -r '.data.port' <<<"$mysql")
+  db_user=$(jq -r '.data.username' <<<"$mysql")
+  db_password=$(jq -r '.data.password' <<<"$mysql")
+fi
+db_name=$(option db_name)
+
+# The base image writes these unescaped in its .env file and shell commands
+for value in "$db_host" "$db_user" "$db_password"; do
+  if [[ $value =~ [^A-Za-z0-9_.,:@%+=/~^-] ]]; then
+    echo >&2 "ERROR: db_host, db_user and db_password only support letters, digits and _ . , : @ % + = / ~ ^ -"
+    exit 1
+  fi
+done
+
+setenv DB_HOST "$db_host"
+setenv DB_PORT "${db_port:-3306}"
+setenv DB_NAME "${db_name:-librenms}"
+setenv DB_USER "${db_user:-librenms}"
+setenv DB_PASSWORD "$db_password"
+setenv DB_TIMEOUT 120
+
+setenv REDIS_HOST 127.0.0.1
+setenv CACHE_DRIVER redis
+
+base_url=$(option base_url)
+setenv LIBRENMS_BASE_URL "${base_url:-/}"
+setenv LIBRENMS_WEATHERMAP "$(option weathermap)"
+trusted_proxies=$(option trusted_proxies)
+[ -z "$trusted_proxies" ] || setenv APP_TRUSTED_PROXIES "$trusted_proxies"
+
+/etc/s6-overlay/scripts/runtime-bundles
+
+# The base image runs these in separate containers
+rm -f "$CONTENTS/syslogng" "$CONTENTS/snmptrapd"
+touch "$CONTENTS/redis" "$CONTENTS/dispatcher"
+[ "$(option snmp_traps)" != true ] || touch "$CONTENTS/snmptrapd"
+
+rm -f "$LIBRENMS_PATH"/ha-config.d/*.php "$LIBRENMS_PATH/storage/dispatcher-health"
+cat >"$LIBRENMS_PATH/ha-config.d/dispatcher.php" <<'EOL'
+<?php
+$config['service_health_file'] = '/opt/librenms/storage/dispatcher-health';
+EOL
+if [ "$(option syslog)" = true ]; then
+  touch "$CONTENTS/syslogng"
+  cat >"$LIBRENMS_PATH/ha-config.d/syslog.php" <<'EOL'
+<?php
+$config['enable_syslog'] = true;
+EOL
+fi

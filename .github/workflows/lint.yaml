@@ -9,7 +9,7 @@ jobs:
     runs-on: ubuntu-latest
     strategy:
       matrix:
-        addon: [rtl_tcp, mktxp]
+        addon: [rtl_tcp, mktxp, librenms]
     steps:
       - uses: actions/checkout@v5
       - uses: frenck/action-addon-linter@v2

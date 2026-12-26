@@ -1,0 +1,170 @@
+--- a/LibreNMS/OS/Routeros.php
++++ b/LibreNMS/OS/Routeros.php
+@@ -61,6 +61,9 @@
+ use LibreNMS\Interfaces\Polling\PoePolling;
+ use LibreNMS\Interfaces\Polling\QosPolling;
+ use LibreNMS\Interfaces\Polling\Sensors\WirelessCellPolling;
++use LibreNMS\Interfaces\Polling\Sensors\WirelessClientsPolling;
++use LibreNMS\Interfaces\Polling\Sensors\WirelessFrequencyPolling;
++use LibreNMS\Interfaces\Polling\Sensors\WirelessRssiPolling;
+ use LibreNMS\OS;
+ use LibreNMS\OS\Traits\MikrotikPowerEthernet;
+ use LibreNMS\OS\Traits\MikrotikTransceiver;
+@@ -77,6 +80,9 @@
+     WirelessCcqDiscovery,
+     WirelessCellDiscovery,
+     WirelessCellPolling,
++    WirelessClientsPolling,
++    WirelessFrequencyPolling,
++    WirelessRssiPolling,
+     WirelessClientsDiscovery,
+     WirelessFrequencyDiscovery,
+     WirelessNoiseFloorDiscovery,
+@@ -93,8 +99,13 @@
+     use MikrotikPowerEthernet;
+     use MikrotikTransceiver;
+ 
++    private const WIFI_TYPE = 'mikrotik-wifi';
++
+     private Collection $qosIdxToParent;
+ 
++    /** @var array<int|string, int[]>|null client signals (dBm) by interface index */
++    private ?array $wifiSignals = null;
++
+     /**
+      * Returns an array of LibreNMS\Device\Sensor objects that have been discovered
+      *
+@@ -176,6 +187,15 @@
+             );
+         }
+ 
++        $signals = $this->getWifiSignals();
++        $interfaces = $this->getWifiInterfaces();
++        foreach ($interfaces as $index => $interface) {
++            $sensors[] = $this->wifiSensor(WirelessSensorType::Clients, $index, $interface['descr'], count($signals[$index] ?? []));
++        }
++        if (count($interfaces) > 1) {
++            $sensors[] = $this->wifiSensor(WirelessSensorType::Clients, 'total', 'Total', array_sum(array_map(count(...), $signals)));
++        }
++
+         return $sensors;
+     }
+ 
+@@ -235,6 +255,10 @@
+             );
+         }
+ 
++        foreach ($this->getWifiInterfaces() as $index => $interface) {
++            $sensors[] = $this->wifiSensor(WirelessSensorType::Frequency, $index, $interface['descr'], $interface['freq']);
++        }
++
+         return $sensors;
+     }
+ 
+@@ -278,6 +302,12 @@
+             );
+         }
+ 
++        $signals = $this->getWifiSignals();
++        foreach ($this->getWifiInterfaces() as $index => $interface) {
++            // discovery drops sensors without a numeric value, polling stores null when there is no client
++            $sensors[] = $this->wifiSensor(WirelessSensorType::Rssi, $index, $interface['descr'] . ' avg', $this->average($signals[$index] ?? []) ?? 0);
++        }
++
+         return $sensors;
+     }
+ 
+@@ -808,6 +838,93 @@
+         };
+     }
+ 
++    /**
++     * Only sensors of the RouterOS 7 wifi package are returned, the others use standard polling.
++     */
++    public function pollWirelessClients(array $sensors): array
++    {
++        return $this->pollWifi($sensors, function ($index) {
++            $signals = $this->getWifiSignals();
++
++            return $index === 'total' ? array_sum(array_map(count(...), $signals)) : count($signals[$index] ?? []);
++        });
++    }
++
++    public function pollWirelessFrequency(array $sensors): array
++    {
++        $interfaces = null;
++
++        return $this->pollWifi($sensors, function ($index) use (&$interfaces) {
++            $interfaces ??= $this->getWifiInterfaces();
++
++            return $interfaces[$index]['freq'] ?? null;
++        });
++    }
++
++    public function pollWirelessRssi(array $sensors): array
++    {
++        return $this->pollWifi($sensors, fn ($index) => $this->average($this->getWifiSignals()[$index] ?? []));
++    }
++
++    private function pollWifi(array $sensors, callable $value): array
++    {
++        $data = [];
++        foreach ($sensors as $sensor) {
++            if ($sensor->sensor_type === self::WIFI_TYPE) {
++                $data[$sensor->sensor_id] = $value($sensor->sensor_index);
++            }
++        }
++
++        return $data;
++    }
++
++    private function wifiSensor(WirelessSensorType $type, int|string $index, string $descr, int|float $current): WirelessSensor
++    {
++        return new WirelessSensor($type, $this->getDeviceId(), [], self::WIFI_TYPE, $index, $descr, $current);
++    }
++
++    /**
++     * Running interfaces of the RouterOS 7 wifi package (wifi-qcom, wifi-qcom-ac...), which are absent from mtxrWlApTable
++     *
++     * @return array<int|string, array{descr: string, freq: int}>
++     */
++    private function getWifiInterfaces(): array
++    {
++        $interfaces = [];
++        foreach (SnmpQuery::walk('MIKROTIK-MIB::mtxrWifiInterfaces')->table(1) as $index => $entry) {
++            // e.g. 5180/ac/Ceee/I, empty when not running
++            $freq = (int) ($entry['MIKROTIK-MIB::mtxrWifiInterfacesCurrentChannel'] ?? '');
++            if ($freq > 0) {
++                $interfaces[$index] = [
++                    'descr' => substr((string) $freq, 0, 1) . 'G: ' . ($entry['MIKROTIK-MIB::mtxrWifiInterfacesSsid'] ?? ''),
++                    'freq' => $freq,
++                ];
++            }
++        }
++
++        return $interfaces;
++    }
++
++    private function getWifiSignals(): array
++    {
++        if ($this->wifiSignals === null) {
++            $this->wifiSignals = [];
++            // indexed by client mac address, then interface
++            foreach (SnmpQuery::walk('MIKROTIK-MIB::mtxrWifiRegistrationSignal')->table(2) as $client) {
++                foreach ($client as $index => $entry) {
++                    $this->wifiSignals[$index][] = (int) $entry['MIKROTIK-MIB::mtxrWifiRegistrationSignal'];
++                }
++            }
++        }
++
++        return $this->wifiSignals;
++    }
++
++    private function average(array $values): ?float
++    {
++        return $values ? round(array_sum($values) / count($values), 1) : null;
++    }
++
+     public function pollOS(DataStorageInterface $datastore): void
+     {
+         $leases = snmp_get($this->getDeviceArray(), 'mtxrDHCPLeaseCount.0', '-OQv', 'MIKROTIK-MIB');

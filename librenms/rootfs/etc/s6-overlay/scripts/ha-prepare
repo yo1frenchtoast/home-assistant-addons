@@ -1,0 +1,26 @@
+#!/command/with-contenv bash
+# Before the LibreNMS configuration: waits for Redis and creates the database.
+set -euo pipefail
+
+for _ in $(seq 30); do
+  redis-cli -h 127.0.0.1 ping >/dev/null 2>&1 && break
+  sleep 1
+done
+redis-cli -h 127.0.0.1 ping >/dev/null
+
+export MYSQL_PWD=$DB_PASSWORD
+db=(mariadb -h "$DB_HOST" -P "$DB_PORT" -u "$DB_USER")
+echo "Waiting ${DB_TIMEOUT}s for the database..."
+for ((i = 0; ; i++)); do
+  error=$("${db[@]}" -e "SELECT 1" 2>&1 >/dev/null) && break
+  if ((i >= DB_TIMEOUT)); then
+    echo >&2 "ERROR: cannot connect to the database on $DB_HOST: $error"
+    exit 1
+  fi
+  sleep 1
+done
+
+if ! "${db[@]}" "$DB_NAME" -e "SELECT 1" >/dev/null 2>&1; then
+  echo "Creating the database $DB_NAME..."
+  "${db[@]}" -e "CREATE DATABASE \`$DB_NAME\` CHARACTER SET utf8mb4 COLLATE utf8mb4_unicode_ci"
+fi

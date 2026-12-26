@@ -1,0 +1,13 @@
+#!/command/with-contenv bash
+# After the LibreNMS configuration: runs the settings scripts of the services
+# that the base image expects in separate containers.
+set -euo pipefail
+
+contents=/etc/s6-overlay/s6-rc.d/user/contents.d
+
+if [ -e "$contents/syslogng" ]; then
+  SIDECAR_SYSLOGNG=1 /etc/s6-overlay/scripts/config-syslogng
+fi
+if [ -e "$contents/snmptrapd" ]; then
+  SIDECAR_SNMPTRAPD=1 /etc/s6-overlay/scripts/config-snmptrapd
+fi
