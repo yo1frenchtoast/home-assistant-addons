@@ -1,0 +1,31 @@
+configuration:
+  base_url:
+    name: Base URL
+    description: URL of the web interface. Keep / when no reverse proxy is used.
+  syslog:
+    name: Syslog
+    description: Receives syslog messages. Also set host port 514 in the network settings.
+  snmp_traps:
+    name: SNMP traps
+    description: Receives SNMP traps. Also set host port 162 in the network settings.
+  weathermap:
+    name: Weathermap
+    description: Refreshes the Weathermap plugin maps every 5 minutes.
+  trusted_proxies:
+    name: Trusted proxies
+    description: Comma-separated addresses or networks of your reverse proxies.
+  db_host:
+    name: Database host
+    description: Leave empty to use the MariaDB app.
+  db_port:
+    name: Database port
+    description: Only used with a database host.
+  db_name:
+    name: Database name
+    description: Created if it does not exist. Default is librenms.
+  db_user:
+    name: Database user
+    description: Only used with a database host.
+  db_password:
+    name: Database password
+    description: Only used with a database host.

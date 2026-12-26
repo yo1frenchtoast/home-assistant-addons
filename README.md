@@ -15,3 +15,4 @@ Or manually: **Settings → Add-ons → Add-on Store → ⋮ → Repositories**,
 | --- | --- |
 | [RTL-SDR TCP Server](./rtl_tcp) | Share an RTL-SDR dongle over the network with `rtl_tcp` (SDR++, SDR#, GQRX…) |
 | [MKTXP (MikroTik exporter)](./mktxp) | Prometheus exporter for MikroTik RouterOS devices (Grafana dashboard 13679) |
+| [LibreNMS](./librenms) | Network monitoring with SNMP auto-discovery, graphs and alerting |
