@@ -1,0 +1,23 @@
+#!/usr/bin/env bash
+# Usage: librenms-bump <LibreNMS version>
+# Sets the LibreNMS version, raises the app version and adds a changelog entry.
+# Prints the new app version.
+set -euo pipefail
+
+new=$1
+[[ $new =~ ^[0-9]+(\.[0-9]+){2,3}$ ]] || { echo "Invalid version: $new" >&2; exit 1; }
+cd "$(dirname "$0")/../../librenms"
+
+app=$(sed -nE 's/^version: "([0-9]+\.[0-9]+\.[0-9]+)"$/\1/p' config.yaml)
+[[ -n $app ]] || { echo "App version not found in config.yaml" >&2; exit 1; }
+IFS=. read -r major minor _ <<< "$app"
+next="$major.$((minor + 1)).0"
+
+sed -i -E "s|(librenms/librenms:).*|\1$new|" build.yaml
+sed -i -E "s|^version: .*|version: \"$next\"|" config.yaml
+entry="## $next\n\n- Update LibreNMS to [$new](https://github.com/librenms/librenms/releases/tag/$new).\n"
+sed -i "0,/^## /s|^## |$entry\n## |" CHANGELOG.md
+
+[[ $(grep -c "librenms/librenms:$new\$" build.yaml) == 2 ]]
+grep -q "^## $next\$" CHANGELOG.md
+echo "$next"

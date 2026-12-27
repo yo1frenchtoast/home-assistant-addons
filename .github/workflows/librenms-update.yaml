@@ -1,0 +1,146 @@
+name: LibreNMS update
+
+# Every day: if there is a new stable LibreNMS version, test it with our patches,
+# then propose it in a pull request. If the test fails, open an issue instead.
+# On a pull request: only test the build.
+on:
+  schedule:
+    - cron: "23 5 * * *"
+  workflow_dispatch:
+  pull_request:
+    paths:
+      - "librenms/**"
+      - ".github/scripts/librenms-*"
+      - ".github/workflows/librenms-update.yaml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: librenms-update-${{ github.ref }}
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    permissions:
+      contents: write
+      issues: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v5
+        with:
+          persist-credentials: false
+
+      - name: Look for a new version
+        id: check
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+        run: |
+          current=$(sed -nE 's/^ +amd64: .*:(.+)$/\1/p' librenms/build.yaml)
+          latest=$(.github/scripts/librenms-latest)
+          echo "Current: $current, latest: $latest"
+          build=false update=false version=$current
+          if [ "$EVENT" = pull_request ]; then
+            build=true
+          elif [ "$(printf '%s\n' "$current" "$latest" | sort -V | tail -n 1)" = "$current" ]; then
+            echo "Already up to date"
+          elif [ -n "$(gh api "repos/$GITHUB_REPOSITORY/git/matching-refs/heads/librenms-$latest" \
+              --jq ".[] | select(.ref == \"refs/heads/librenms-$latest\") | .ref")" ]; then
+            echo "Already proposed: branch librenms-$latest exists"
+          elif [ "$EVENT" = schedule ] && [ -n "$(gh issue list --repo "$GITHUB_REPOSITORY" --state all --limit 200 \
+              --json title --jq ".[] | select(.title == \"LibreNMS $latest: test failed\") | .title")" ]; then
+            echo "Already reported as failing. Run this workflow by hand to try again"
+          else
+            build=true update=true version=$latest
+          fi
+          printf '%s\n' "build=$build" "update=$update" "version=$version" >> "$GITHUB_OUTPUT"
+
+      # Separate from the test: a network problem must not be reported as a broken version
+      - name: Download the LibreNMS image
+        if: steps.check.outputs.build == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          for wait in 20 60 0; do
+            docker pull -q "docker.io/librenms/librenms:$VERSION" && exit 0
+            sleep "$wait"
+          done
+          exit 1
+
+      - name: Change the versions
+        id: bump
+        if: steps.check.outputs.update == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          app=$(.github/scripts/librenms-bump "$VERSION")
+          echo "app=$app" >> "$GITHUB_OUTPUT"
+          git diff
+
+      - name: Build with our patches
+        id: build
+        if: steps.check.outputs.build == 'true'
+        env:
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          docker build --build-arg "BUILD_FROM=docker.io/librenms/librenms:$VERSION" -t librenms-test librenms
+          # Loading the class also detects a change in the interfaces that the patch uses
+          docker run --rm --entrypoint php -w /opt/librenms librenms-test -r '
+            require "vendor/autoload.php";
+            $c = new ReflectionClass("LibreNMS\\OS\\Routeros");
+            foreach (["Clients", "Frequency", "Rssi"] as $t) {
+                if (! $c->implementsInterface("LibreNMS\\Interfaces\\Polling\\Sensors\\Wireless{$t}Polling")) {
+                    fwrite(STDERR, "Wireless{$t}Polling is missing\n");
+                    exit(1);
+                }
+            }
+            echo "The patched RouterOS class loads\n";'
+
+      - name: Lint
+        id: lint
+        if: steps.check.outputs.build == 'true'
+        uses: frenck/action-addon-linter@v2
+        with:
+          path: ./librenms
+
+      - name: Propose the update
+        if: steps.check.outputs.update == 'true'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+          APP: ${{ steps.bump.outputs.app }}
+        run: |
+          branch="librenms-$VERSION"
+          title="librenms: update LibreNMS to $VERSION"
+          body="Updates LibreNMS to [$VERSION](https://github.com/librenms/librenms/releases/tag/$VERSION) (app version $APP).
+
+          The amd64 image builds with our patches and the app passes the linter. LibreNMS itself was not started.
+
+          [Test log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)"
+          git config user.name "github-actions[bot]"
+          git config user.email "41898282+github-actions[bot]@users.noreply.github.com"
+          git switch -c "$branch"
+          git commit -m "$title" -- librenms
+          gh auth setup-git
+          git push origin "$branch"
+          if ! gh pr create --head "$branch" --base "$GITHUB_REF_NAME" --title "$title" --body "$body"; then
+            # The repository settings can forbid pull requests from GitHub Actions
+            gh issue create --title "LibreNMS $VERSION: ready to update" --body "$body
+
+          [Create the pull request]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/compare/$GITHUB_REF_NAME...$branch?expand=1)"
+          fi
+
+      - name: Report a failed test
+        if: failure() && steps.check.outputs.update == 'true' && (steps.build.outcome == 'failure' || steps.lint.outcome == 'failure')
+        env:
+          GH_TOKEN: ${{ github.token }}
+          VERSION: ${{ steps.check.outputs.version }}
+        run: |
+          gh issue create --repo "$GITHUB_REPOSITORY" --title "LibreNMS $VERSION: test failed" \
+            --body "LibreNMS $VERSION does not pass the test. A patch in \`librenms/patches\` probably needs a change.
+
+          [Test log]($GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID)
+
+          The daily check does not try this version again. To try it again, run the \"LibreNMS update\" workflow by hand."
